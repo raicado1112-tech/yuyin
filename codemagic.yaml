@@ -1,0 +1,47 @@
+workflows:
+  yuyin-unsigned-ipa:
+    name: Yuyin Unsigned IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project (NoHealth entitlements)
+        script: |
+          cd app/ios
+          printf '%s\n' \
+            'YUYIN_TEAM =' \
+            'YUYIN_BUNDLE_ID = com.raicado.yuyin' \
+            'YUYIN_URL =' \
+            'YUYIN_TOKEN =' \
+            'YUYIN_ENTITLEMENTS = Yuyin/Yuyin-NoHealth.entitlements' \
+            > Config.xcconfig
+          xcodegen generate
+      - name: Build unsigned Release iOS app (arm64 device)
+        script: |
+          cd app/ios
+          xcodebuild \
+            -project Yuyin.xcodeproj \
+            -scheme Yuyin \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package Yuyin.ipa
+        script: |
+          cd app/ios
+          mkdir -p dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/Yuyin.app dist/Payload/
+          cd dist
+          zip -r -q Yuyin.ipa Payload
+          file Payload/Yuyin.app/Yuyin
+          ls -lh Yuyin.ipa
+    artifacts:
+      - app/ios/dist/Yuyin.ipa
